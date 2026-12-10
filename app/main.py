@@ -23,6 +23,7 @@ PARTIAL_EVERY_S = 5.0     # how often to refresh the live draft
 SILENCE_END_S = 2.0       # pause that closes an utterance
 MAX_UTTERANCE_S = 20      # force-close very long utterances
 SPEECH_RMS = 350           # int16 RMS above this counts as speech
+MAX_AUDIO_CHUNK_BYTES = 64 * 1024  # browser normally sends about 3.2 KB per frame
 
 
 @app.on_event("startup")
@@ -150,9 +151,15 @@ async def ws_transcribe(ws: WebSocket, language: str = "auto"):
             chunk = msg.get("bytes")
             if not chunk:
                 continue
-            dur = len(chunk) / 2 / SAMPLE_RATE
+            if len(chunk) > MAX_AUDIO_CHUNK_BYTES:
+                await ws.send_json({"type": "error", "text": "Audio frame is too large."})
+                await ws.close(code=1009)
+                return
             if len(chunk) % 2:
-                continue
+                await ws.send_json({"type": "error", "text": "Audio frames must contain complete 16-bit samples."})
+                await ws.close(code=1003)
+                return
+            dur = len(chunk) / 2 / SAMPLE_RATE
             if _rms(chunk) > SPEECH_RMS:
                 heard_speech, silence_s = True, 0.0
             else:
