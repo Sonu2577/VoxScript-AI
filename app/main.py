@@ -105,13 +105,16 @@ def _rms(chunk: bytes) -> float:
 
 
 @app.websocket("/ws/transcribe")
-async def ws_transcribe(ws: WebSocket, language: str = "auto"):
+async def ws_transcribe(
+    ws: WebSocket,
+    language: Literal["auto", "en", "hi"] = "auto",
+):
     """Client streams 16 kHz mono int16 PCM. Server replies with
-    {type: partial|final, text, language, id?} messages."""
+    {type: partial|final, text, language, id?} messages.
+
+    FastAPI validates the query parameter before accepting the WebSocket.
+    """
     await ws.accept()
-    if language not in ("auto", "en", "hi"):
-        await ws.close(code=1008)
-        return
     loop = asyncio.get_running_loop()
     buf = bytearray()
     heard_speech = False
