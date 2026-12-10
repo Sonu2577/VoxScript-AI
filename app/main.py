@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.orm import Session
 
 from . import stt
@@ -37,6 +37,18 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+@app.get("/health")
+def health():
+    """Return service health and verify that the configured database is reachable."""
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except Exception:
+        log.exception("health check database probe failed")
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    return {"status": "ok", "database": "ok"}
 
 
 # ---------- CRUD ----------
