@@ -55,8 +55,11 @@ def list_items(q: Optional[str] = None, limit: int = Query(50, ge=1, le=200), of
     stmt = select(Transcription)
     count = select(func.count()).select_from(Transcription)
     if q:
-        stmt = stmt.where(Transcription.text.ilike(f"%{q}%"))
-        count = count.where(Transcription.text.ilike(f"%{q}%"))
+        # Escape SQL LIKE metacharacters so searches match the user's literal text.
+        escaped_q = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped_q}%"
+        stmt = stmt.where(Transcription.text.ilike(pattern, escape="\\"))
+        count = count.where(Transcription.text.ilike(pattern, escape="\\"))
     rows = db.scalars(stmt.order_by(Transcription.id.desc()).limit(limit).offset(offset)).all()
     return {"total": db.scalar(count), "items": [r.to_dict() for r in rows]}
 
